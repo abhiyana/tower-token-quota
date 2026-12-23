@@ -43,14 +43,16 @@ jobs:
         run: cargo run --release --example burst_leak_demo
 
   msrv:
-    name: MSRV (1.80)
+    name: MSRV (1.85)
     runs-on: ubuntu-latest
+    env:
+      CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.80.0
+      - uses: dtolnay/rust-toolchain@1.85.0
       - uses: Swatinem/rust-cache@v2
-      - name: Check default features on MSRV
-        run: cargo check
+      - name: Check library on MSRV
+        run: cargo check --lib && cargo check --lib --no-default-features
 
   redis-integration:
     name: Redis Integration Tests
