@@ -122,6 +122,8 @@ cargo run --example axum_openai_proxy
 | `memory` | Yes | Sharded, deadlock-free in-memory `MemoryStore` (64 cache-line-padded shards) |
 | `sse` | Yes | Zero-copy `SseLineAccumulator` + OpenAI, Anthropic, and Gemini usage parsers |
 | `json` | Yes | `JsonQuotaLayer` bounded pre-flight JSON inspector & `include_usage` injector |
+| `redis` | No | Distributed `RedisStore` (Cluster `{tag}` atomic Lua scripts, TTL reaper, disconnect-storm batch coalescer) |
+| `hybrid` | No | L1/L2 `HybridStore` (`<500ns` local block leasing + remote `RedisStore` + `FallbackLocal`/`FailClosed`/`FailOpen`) |
 | `tiktoken` | No | Exact BPE pre-flight estimation via `TiktokenEstimator` (`tiktoken-rs`) |
 | `metrics` | No | `MetricsObserver` exporting `gen_ai.client.token.usage` and `token_quota.*` counters |
 

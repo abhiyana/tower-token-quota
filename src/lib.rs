@@ -31,8 +31,14 @@ pub use parser::gemini::GeminiParser;
 pub use parser::openai::OpenAiParser;
 pub use parser::{ByteRatioParser, UsageParser};
 pub use policy::{BudgetLedgerSpec, BudgetPeriod, QuotaPolicy, RateLimitSpec, ScopeKey};
+#[cfg(feature = "hybrid")]
+pub use store::hybrid::{HybridConfig, HybridFailureMode, HybridStore};
 #[cfg(feature = "memory")]
 pub use store::memory::{Clock, MemoryStore, MockClock, SystemClock};
+#[cfg(feature = "redis")]
+pub use store::redis::{
+    redis_cluster_slot, ConnectionManagerExecutor, RedisExecutor, RedisStore, RedisStoreConfig,
+};
 pub use store::{Grant, LeaseId, QuotaStore, Rejection, ScopedPolicy};
 pub use tower::key::{
     ExtractionError, FnPolicyResolver, FnScopeExtractor, HeaderPartsEstimator,
@@ -41,7 +47,7 @@ pub use tower::key::{
     StaticPricingResolver, StaticScopeExtractor,
 };
 pub use tower::response::{QuotaBody, ResponseHeaderMode};
+pub use tower::{FailureMode, TokenQuotaLayer, TokenQuotaService};
 #[cfg(feature = "json")]
 pub use tower::{JsonQuotaLayer, JsonQuotaService, DEFAULT_MAX_REQUEST_BYTES};
-pub use tower::{FailureMode, TokenQuotaLayer, TokenQuotaService};
 pub use units::{ModelPricing, QuotaUnits, TokenUsage};

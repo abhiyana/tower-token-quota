@@ -10,8 +10,12 @@ use crate::error::QuotaError;
 use crate::policy::{QuotaPolicy, ScopeKey};
 use crate::units::QuotaUnits;
 
+#[cfg(feature = "hybrid")]
+pub mod hybrid;
 #[cfg(feature = "memory")]
 pub mod memory;
+#[cfg(feature = "redis")]
+pub mod redis;
 
 /// Heap-allocated `Send` future used for async `QuotaStore` fallback paths.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
