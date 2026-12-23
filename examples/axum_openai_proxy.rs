@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, HeaderName};
+use axum::http::header::{HeaderName, CONTENT_TYPE};
 use axum::http::{HeaderValue, Response};
 use axum::routing::post;
 use axum::Router;
@@ -79,7 +79,10 @@ async fn main() {
 
     // $1.00 daily budget + $0.25/s burst rate limit per scope, 1,024-token progressive tranches.
     let policy = QuotaPolicy::rate_and_budget(
-        RateLimitSpec::new(QuotaUnits::from_usd_cents(25), QuotaUnits::from_usd_cents(5)),
+        RateLimitSpec::new(
+            QuotaUnits::from_usd_cents(25),
+            QuotaUnits::from_usd_cents(5),
+        ),
         BudgetLedgerSpec::fixed_window(QuotaUnits::from_usd(1), Duration::from_secs(86_400)),
     )
     .with_output_tranche_tokens(1_024);

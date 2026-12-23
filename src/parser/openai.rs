@@ -134,15 +134,13 @@ impl OpenAiParser {
         };
 
         // Pass 1: Always-on live delta byte counter (zero serde_json).
-        *live_payload_bytes =
-            live_payload_bytes.saturating_add(count_json_string_field_bytes(payload, OPENAI_DELTA_KEYS));
+        *live_payload_bytes = live_payload_bytes
+            .saturating_add(count_json_string_field_bytes(payload, OPENAI_DELTA_KEYS));
 
         // Pass 2: Fast marker filter before deserializing usage envelope.
         if memchr::memmem::find(payload, b"\"usage\"").is_some() {
             if let Ok(env) = serde_json::from_slice::<OpenAiEnvelope>(payload) {
-                let usage_opt = env
-                    .usage
-                    .or_else(|| env.response.and_then(|r| r.usage));
+                let usage_opt = env.usage.or_else(|| env.response.and_then(|r| r.usage));
                 if let Some(raw) = usage_opt {
                     if let Some(norm) = raw.into_token_usage() {
                         *authoritative = Some(norm);

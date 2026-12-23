@@ -326,7 +326,10 @@ where
         };
 
         let est: PreFlightEstimate = self.parts_estimator.estimate(&parts);
-        let pricing = self.config.pricing_resolver.pricing_for(est.model.as_deref());
+        let pricing = self
+            .config
+            .pricing_resolver
+            .pricing_for(est.model.as_deref());
         let scoped_policies: Arc<[ScopedPolicy]> = self
             .config
             .policy_resolver
@@ -338,15 +341,19 @@ where
             .iter()
             .map(|sp| sp.policy.output_tranche_tokens)
             .min()
-            .map(|t| if est.tranche_tokens == 0 { 0 } else { est.tranche_tokens.min(t) })
+            .map(|t| {
+                if est.tranche_tokens == 0 {
+                    0
+                } else {
+                    est.tranche_tokens.min(t)
+                }
+            })
             .unwrap_or(est.tranche_tokens);
-        let effective_initial_out = est
-            .initial_output_tokens
-            .min(if effective_tranche == 0 {
-                est.initial_output_tokens
-            } else {
-                effective_tranche
-            });
+        let effective_initial_out = est.initial_output_tokens.min(if effective_tranche == 0 {
+            est.initial_output_tokens
+        } else {
+            effective_tranche
+        });
 
         let initial_reserve = pricing
             .input_cost(est.input_tokens)
@@ -463,7 +470,7 @@ mod json_layer {
     use std::task::{Context, Poll};
 
     use bytes::Bytes;
-    use http::header::{ACCEPT_ENCODING, CONTENT_LENGTH, HeaderValue};
+    use http::header::{HeaderValue, ACCEPT_ENCODING, CONTENT_LENGTH};
     use http::{Request, Response};
     use http_body::Body;
     use http_body_util::{BodyExt, Limited};
@@ -523,7 +530,9 @@ mod json_layer {
                     store,
                     extractor: Arc::new(extractor),
                     policy_resolver: Arc::new(policy_resolver),
-                    pricing_resolver: Arc::new(StaticPricingResolver::new(ModelPricing::RAW_TOKENS)),
+                    pricing_resolver: Arc::new(StaticPricingResolver::new(
+                        ModelPricing::RAW_TOKENS,
+                    )),
                     parser_factory: Arc::new(ProviderFormat::OpenAi),
                     observer: None,
                     mid_stream_action: MidStreamAction::InjectSseErrorAndClose,
@@ -741,51 +750,52 @@ mod json_layer {
 
                 // 7. Reserve quota (sync fast path first, async fallback second).
                 let lease_id = LeaseId::next();
-                let grant = match config.store.try_reserve_sync(
-                    lease_id,
-                    &scoped_policies,
-                    initial_reserve,
-                ) {
-                    Some(Ok(g)) => g,
-                    Some(Err(rej)) => {
-                        if let Some(obs) = &config.observer {
-                            obs.on_reject(&scopes, &rej);
-                        }
-                        return Ok(build_429_response(&rej, config.header_mode));
-                    }
-                    None => match config
+                let grant =
+                    match config
                         .store
-                        .reserve_async(lease_id, &scoped_policies, initial_reserve)
-                        .await
+                        .try_reserve_sync(lease_id, &scoped_policies, initial_reserve)
                     {
-                        Ok(Ok(g)) => g,
-                        Ok(Err(rej)) => {
+                        Some(Ok(g)) => g,
+                        Some(Err(rej)) => {
                             if let Some(obs) = &config.observer {
                                 obs.on_reject(&scopes, &rej);
                             }
                             return Ok(build_429_response(&rej, config.header_mode));
                         }
-                        Err(err) => match config.failure_mode {
-                            FailureMode::FailClosed => {
-                                return Ok(build_503_response(&err.to_string()));
+                        None => match config
+                            .store
+                            .reserve_async(lease_id, &scoped_policies, initial_reserve)
+                            .await
+                        {
+                            Ok(Ok(g)) => g,
+                            Ok(Err(rej)) => {
+                                if let Some(obs) = &config.observer {
+                                    obs.on_reject(&scopes, &rej);
+                                }
+                                return Ok(build_429_response(&rej, config.header_mode));
                             }
-                            FailureMode::FailOpen => {
-                                tracing::warn!(
-                                    error = %err,
-                                    "quota store unavailable; failing open"
-                                );
-                                let rebuilt = Request::from_parts(parts, ReqBody::from(final_bytes));
-                                std::future::poll_fn(|cx| ready_inner.poll_ready(cx)).await?;
-                                let resp = ready_inner.call(rebuilt).await?;
-                                let (rparts, rbody) = resp.into_parts();
-                                return Ok(Response::from_parts(
-                                    rparts,
-                                    QuotaBody::Passthrough { body: rbody },
-                                ));
-                            }
+                            Err(err) => match config.failure_mode {
+                                FailureMode::FailClosed => {
+                                    return Ok(build_503_response(&err.to_string()));
+                                }
+                                FailureMode::FailOpen => {
+                                    tracing::warn!(
+                                        error = %err,
+                                        "quota store unavailable; failing open"
+                                    );
+                                    let rebuilt =
+                                        Request::from_parts(parts, ReqBody::from(final_bytes));
+                                    std::future::poll_fn(|cx| ready_inner.poll_ready(cx)).await?;
+                                    let resp = ready_inner.call(rebuilt).await?;
+                                    let (rparts, rbody) = resp.into_parts();
+                                    return Ok(Response::from_parts(
+                                        rparts,
+                                        QuotaBody::Passthrough { body: rbody },
+                                    ));
+                                }
+                            },
                         },
-                    },
-                };
+                    };
 
                 let lease = LeaseGuard::new(
                     lease_id,

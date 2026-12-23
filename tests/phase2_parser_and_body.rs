@@ -106,15 +106,15 @@ impl QuotaObserver for RecordingObserver {
     }
 }
 
-fn feed_with_splits(mut parser: Box<dyn UsageParser>, payload: &[u8], chunk_sizes: &[usize]) -> (Option<TokenUsage>, u64) {
+fn feed_with_splits(
+    mut parser: Box<dyn UsageParser>,
+    payload: &[u8],
+    chunk_sizes: &[usize],
+) -> (Option<TokenUsage>, u64) {
     let mut offset = 0usize;
     let mut idx = 0usize;
     while offset < payload.len() {
-        let size = chunk_sizes
-            .get(idx)
-            .copied()
-            .unwrap_or(1)
-            .max(1);
+        let size = chunk_sizes.get(idx).copied().unwrap_or(1).max(1);
         let end = (offset + size).min(payload.len());
         parser.on_chunk(&payload[offset..end]);
         offset = end;
@@ -264,7 +264,12 @@ async fn omitted_usage_frame_bills_live_delta_not_zero() {
         ChunkListBody::new(chunks),
         lease,
         Box::new(OpenAiParser::new()),
-        MeteredBodyConfig::new(ModelPricing::RAW_TOKENS, pre_flight_input, initial_tranche, initial_tranche),
+        MeteredBodyConfig::new(
+            ModelPricing::RAW_TOKENS,
+            pre_flight_input,
+            initial_tranche,
+            initial_tranche,
+        ),
     );
 
     let collected = metered.collect().await.unwrap().to_bytes();
@@ -329,7 +334,12 @@ async fn mid_stream_client_drop_bills_partial_usage_and_refunds_unused() {
         ChunkListBody::new(chunks),
         lease,
         Box::new(OpenAiParser::new()),
-        MeteredBodyConfig::new(ModelPricing::RAW_TOKENS, pre_flight_input, initial_tranche, 1_000),
+        MeteredBodyConfig::new(
+            ModelPricing::RAW_TOKENS,
+            pre_flight_input,
+            initial_tranche,
+            1_000,
+        ),
     ));
 
     // Read only 5 frames (500 output tokens) and then drop the body (simulating TCP FIN/RST).
@@ -461,7 +471,10 @@ async fn mid_stream_abort_action_returns_quota_cutoff_error() {
     );
 
     let err = metered.collect().await.unwrap_err();
-    assert!(matches!(err, MeteredBodyError::Quota(QuotaError::QuotaCutOff(_))));
+    assert!(matches!(
+        err,
+        MeteredBodyError::Quota(QuotaError::QuotaCutOff(_))
+    ));
     assert_eq!(store.active_lease_count(), 0);
 }
 
@@ -654,7 +667,10 @@ async fn async_75_percent_lookahead_forwards_remaining_25_percent_without_blocki
 
     // Now at 100% (100 tokens), chunk 5 must park until gate_tx resolves the async top-up.
     let parked = tokio::time::timeout(std::time::Duration::from_millis(30), metered.frame()).await;
-    assert!(parked.is_err(), "chunk 5 should park at 100% ceiling while top-up is pending");
+    assert!(
+        parked.is_err(),
+        "chunk 5 should park at 100% ceiling while top-up is pending"
+    );
 
     // Release top-up gate -> remaining chunks 5 & 6 complete cleanly!
     gate_tx.send(()).unwrap();
@@ -678,9 +694,7 @@ fn oversized_sse_line_does_not_oom_and_still_bills_bytes() {
     parser.on_chunk(&giant);
     parser.on_chunk(b"\n");
     // Followed by a normal valid usage frame -> parser recovers cleanly!
-    parser.on_chunk(
-        b"data: {\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":20}}\n\n",
-    );
+    parser.on_chunk(b"data: {\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":20}}\n\n");
     let usage = parser.finish().unwrap();
     assert_eq!(usage.uncached_input_tokens, 10);
     assert_eq!(usage.output_tokens, 20);
@@ -705,12 +719,17 @@ fn request_metadata_extraction_and_include_usage_injection() {
         .unwrap()
         .expect("should inject include_usage");
     let v: serde_json::Value = serde_json::from_slice(&rewritten).unwrap();
-    assert_eq!(v["stream_options"]["include_usage"], serde_json::Value::Bool(true));
+    assert_eq!(
+        v["stream_options"]["include_usage"],
+        serde_json::Value::Bool(true)
+    );
 
     // Re-running on already-injected payload is a zero-rewrite no-op.
     assert!(inject_openai_include_usage(&rewritten).unwrap().is_none());
 
     // Non-streaming request is untouched.
     let non_streaming = br#"{"model":"gpt-4o","stream":false,"messages":[]}"#;
-    assert!(inject_openai_include_usage(non_streaming).unwrap().is_none());
+    assert!(inject_openai_include_usage(non_streaming)
+        .unwrap()
+        .is_none());
 }

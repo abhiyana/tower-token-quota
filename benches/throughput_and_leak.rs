@@ -61,9 +61,9 @@ fn bench_memory_store_multi_scope(c: &mut Criterion) {
     let store = MemoryStore::new();
     let org = ScopeKey::tenant_scoped("org_bench_multi", "org");
     let user = ScopeKey::tenant_scoped("org_bench_multi", "user:42");
-    let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(
-        QuotaUnits::from_tokens(1_000_000_000_000),
-    ));
+    let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(QuotaUnits::from_tokens(
+        1_000_000_000_000,
+    )));
     let scopes = [
         ScopedPolicy::new(org.clone(), policy.clone()),
         ScopedPolicy::new(user.clone(), policy),

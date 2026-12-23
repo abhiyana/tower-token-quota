@@ -89,7 +89,8 @@ impl UsageParser for GeminiParser {
 
     #[inline]
     fn live_estimated_output_tokens(&self) -> u64 {
-        let live_est = bytes_to_est_tokens(self.live_payload_bytes, self.acc.oversized_bytes_skipped());
+        let live_est =
+            bytes_to_est_tokens(self.live_payload_bytes, self.acc.oversized_bytes_skipped());
         match self.authoritative {
             Some(auth) => auth.total_billed_output().max(live_est),
             None => live_est,

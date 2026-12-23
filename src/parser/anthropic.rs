@@ -154,7 +154,8 @@ impl UsageParser for AnthropicParser {
 
     #[inline]
     fn live_estimated_output_tokens(&self) -> u64 {
-        let live_est = bytes_to_est_tokens(self.live_payload_bytes, self.acc.oversized_bytes_skipped());
+        let live_est =
+            bytes_to_est_tokens(self.live_payload_bytes, self.acc.oversized_bytes_skipped());
         // `message_start` reports initial output_tokens (often 0 or 1); use max of live estimate
         // and authoritative output_tokens so progressive top-ups track mid-stream output accurately.
         self.output_tokens.max(live_est)

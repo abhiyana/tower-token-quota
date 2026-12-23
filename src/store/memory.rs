@@ -242,9 +242,7 @@ impl MemoryStore {
     pub fn credit(&self, scope: &ScopeKey, amount: QuotaUnits) {
         let idx = self.shard_index(scope);
         let mut guard = self.shards[idx].map.lock();
-        let entry = guard
-            .entry(scope.clone())
-            .or_insert_with(ScopeState::empty);
+        let entry = guard.entry(scope.clone()).or_insert_with(ScopeState::empty);
         match &mut entry.budget {
             Some(budget) => {
                 budget.remaining = budget.remaining.saturating_add(amount.0 as i128);
@@ -299,14 +297,17 @@ impl MemoryStore {
         &self,
         scopes: &[ScopedPolicy],
         amount: QuotaUnits,
-    ) -> Result<(QuotaUnits, QuotaUnits, Option<Duration>, Vec<ActiveLeaseScope>), Rejection> {
+    ) -> Result<
+        (
+            QuotaUnits,
+            QuotaUnits,
+            Option<Duration>,
+            Vec<ActiveLeaseScope>,
+        ),
+        Rejection,
+    > {
         if scopes.is_empty() {
-            return Ok((
-                QuotaUnits(u64::MAX),
-                QuotaUnits(u64::MAX),
-                None,
-                Vec::new(),
-            ));
+            return Ok((QuotaUnits(u64::MAX), QuotaUnits(u64::MAX), None, Vec::new()));
         }
 
         let now_ns = self.clock.now_ns();
@@ -328,16 +329,15 @@ impl MemoryStore {
             let shard_idx = shard_indices[i];
 
             // Reuse existing preview if caller listed the same ScopeKey more than once.
-            let mut state = if let Some(prev_idx) =
-                previews.iter().rposition(|(k, _, _)| k == &sp.scope)
-            {
-                previews[prev_idx].2.clone()
-            } else {
-                let map = Self::find_guard(&mut guards, shard_idx);
-                map.get(&sp.scope)
-                    .cloned()
-                    .unwrap_or_else(ScopeState::empty)
-            };
+            let mut state =
+                if let Some(prev_idx) = previews.iter().rposition(|(k, _, _)| k == &sp.scope) {
+                    previews[prev_idx].2.clone()
+                } else {
+                    let map = Self::find_guard(&mut guards, shard_idx);
+                    map.get(&sp.scope)
+                        .cloned()
+                        .unwrap_or_else(ScopeState::empty)
+                };
 
             // 1. Validate rate-limit bucket if configured.
             if let Some(rate_spec) = sp.policy.rate {

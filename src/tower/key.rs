@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use http::header::{CONTENT_LENGTH, HeaderName};
+use http::header::{HeaderName, CONTENT_LENGTH};
 use http::request::Parts;
 use http::StatusCode;
 

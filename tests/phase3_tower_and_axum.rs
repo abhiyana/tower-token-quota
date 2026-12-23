@@ -9,7 +9,9 @@ use axum::routing::post;
 use axum::Router;
 use bytes::Bytes;
 use futures_util::stream;
-use http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HeaderName, RETRY_AFTER};
+use http::header::{
+    HeaderName, ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, RETRY_AFTER,
+};
 use http::{HeaderValue, Request, Response, StatusCode};
 use http_body::Frame;
 use http_body_util::{BodyExt, Full, StreamBody};
@@ -130,10 +132,9 @@ async fn tower_buffer_and_concurrency_limit_composition_sync_and_async() {
         };
 
         let scope = ScopeKey::tenant_scoped("org_buf", "org");
-        let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(
-            QuotaUnits::from_tokens(100_000),
-        ))
-        .with_output_tranche_tokens(100);
+        let policy =
+            QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(QuotaUnits::from_tokens(100_000)))
+                .with_output_tranche_tokens(100);
 
         let layer = TokenQuotaLayer::new(
             store,
@@ -195,7 +196,8 @@ async fn tower_buffer_and_concurrency_limit_composition_sync_and_async() {
 async fn json_quota_layer_413_oom_guard_blocks_oversized_content_length_and_stream() {
     let store = Arc::new(MemoryStore::new());
     let scope = ScopeKey::tenant_scoped("org_oom", "org");
-    let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(QuotaUnits::from_tokens(10_000)));
+    let policy =
+        QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(QuotaUnits::from_tokens(10_000)));
 
     let max_bytes = 256usize;
     let layer = JsonQuotaLayer::new(
@@ -257,8 +259,8 @@ async fn upstream_4xx_and_5xx_errors_refund_100_percent_of_reservation() {
     let observer = Arc::new(RecordingObserver::default());
     let scope = ScopeKey::tenant_scoped("org_err", "org");
     let limit = QuotaUnits::from_tokens(5_000);
-    let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(limit))
-        .with_output_tranche_tokens(500);
+    let policy =
+        QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(limit)).with_output_tranche_tokens(500);
 
     let layer = JsonQuotaLayer::new(
         store.clone(),
@@ -322,10 +324,9 @@ async fn accept_encoding_stripped_by_default_and_gzip_response_uses_byte_ratio_f
     let store = Arc::new(MemoryStore::new());
     let observer = Arc::new(RecordingObserver::default());
     let scope = ScopeKey::tenant_scoped("org_gzip", "org");
-    let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(
-        QuotaUnits::from_tokens(10_000),
-    ))
-    .with_output_tranche_tokens(500);
+    let policy =
+        QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(QuotaUnits::from_tokens(10_000)))
+            .with_output_tranche_tokens(500);
 
     // Part A: Verify Accept-Encoding is stripped by default.
     let saw_accept_encoding = Arc::new(Mutex::new(None::<String>));
@@ -336,21 +337,22 @@ async fn accept_encoding_stripped_by_default_and_gzip_response_uses_byte_ratio_f
         StaticScopeExtractor::new(scope.clone()),
         StaticPolicyResolver::new(policy.clone()),
     );
-    let mut svc_default = tower::ServiceBuilder::new()
-        .layer(default_layer)
-        .service(tower::service_fn(move |req: Request<Full<Bytes>>| {
-            let saw_clone = saw_clone.clone();
-            async move {
-                *saw_clone.lock().unwrap() = req
-                    .headers()
-                    .get(ACCEPT_ENCODING)
-                    .and_then(|v| v.to_str().ok())
-                    .map(str::to_string);
-                Ok::<_, Infallible>(Response::new(Full::new(Bytes::from_static(
-                    b"data: {\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":5}}\n\n",
-                ))))
-            }
-        }));
+    let mut svc_default =
+        tower::ServiceBuilder::new()
+            .layer(default_layer)
+            .service(tower::service_fn(move |req: Request<Full<Bytes>>| {
+                let saw_clone = saw_clone.clone();
+                async move {
+                    *saw_clone.lock().unwrap() = req
+                        .headers()
+                        .get(ACCEPT_ENCODING)
+                        .and_then(|v| v.to_str().ok())
+                        .map(str::to_string);
+                    Ok::<_, Infallible>(Response::new(Full::new(Bytes::from_static(
+                        b"data: {\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":5}}\n\n",
+                    ))))
+                }
+            }));
 
     let req = Request::builder()
         .header(ACCEPT_ENCODING, "gzip, br")
@@ -378,7 +380,8 @@ async fn accept_encoding_stripped_by_default_and_gzip_response_uses_byte_ratio_f
         .layer(gzip_layer)
         .service(tower::service_fn(|_req: Request<Full<Bytes>>| async move {
             // 400 opaque gzip-like bytes -> ByteRatioParser estimates 400 / 4 = 100 output tokens.
-            let mut resp = Response::new(Full::new(Bytes::from([0x1f, 0x8b, 0x08, 0x00].repeat(100))));
+            let mut resp =
+                Response::new(Full::new(Bytes::from([0x1f, 0x8b, 0x08, 0x00].repeat(100))));
             resp.headers_mut()
                 .insert(CONTENT_ENCODING, HeaderValue::from_static("gzip"));
             Ok::<_, Infallible>(resp)
@@ -410,18 +413,14 @@ async fn axum_router_end_to_end_include_usage_headers_and_429() {
 
     // Prepaid $0.05 budget (50_000_000 NanoUsd) + rate limit ($0.05 burst, $0.01/sec refill).
     let policy = QuotaPolicy::rate_and_budget(
-        RateLimitSpec::new(
-            QuotaUnits::from_usd_cents(5),
-            QuotaUnits::from_usd_cents(1),
-        ),
+        RateLimitSpec::new(QuotaUnits::from_usd_cents(5), QuotaUnits::from_usd_cents(1)),
         BudgetLedgerSpec::prepaid(QuotaUnits::from_usd_cents(5)),
     )
     .with_output_tranche_tokens(500);
 
     // $10 / 1M input (10_000 NanoUsd/tok), $20 / 1M output (20_000 NanoUsd/tok)
-    let pricing = ModelMapPricingResolver::new(ModelPricing::from_usd_per_mtok(
-        10.0, 5.0, 0.0, 20.0, 20.0,
-    ));
+    let pricing =
+        ModelMapPricingResolver::new(ModelPricing::from_usd_per_mtok(10.0, 5.0, 0.0, 20.0, 20.0));
 
     let layer = JsonQuotaLayer::new(
         store.clone(),
@@ -513,7 +512,8 @@ async fn token_quota_pre_headers_cancellation_refunds_100_percent() {
     impl Service<Request<Full<Bytes>>> for NeverReadyBodyService {
         type Response = Response<Full<Bytes>>;
         type Error = Infallible;
-        type Future = Pin<Box<dyn std::future::Future<Output = Result<Self::Response, Self::Error>> + Send>>;
+        type Future =
+            Pin<Box<dyn std::future::Future<Output = Result<Self::Response, Self::Error>> + Send>>;
 
         fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
             Poll::Ready(Ok(()))
@@ -535,10 +535,9 @@ async fn token_quota_pre_headers_cancellation_refunds_100_percent() {
 
     let store = Arc::new(MemoryStore::new());
     let scope = ScopeKey::tenant_scoped("org_pre_cancel", "org");
-    let policy = QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(
-        QuotaUnits::from_tokens(1_000),
-    ))
-    .with_output_tranche_tokens(400);
+    let policy =
+        QuotaPolicy::budget_only(BudgetLedgerSpec::prepaid(QuotaUnits::from_tokens(1_000)))
+            .with_output_tranche_tokens(400);
 
     let layer = TokenQuotaLayer::new(
         store.clone(),

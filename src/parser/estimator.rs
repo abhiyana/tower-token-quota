@@ -127,7 +127,9 @@ pub fn extract_request_metadata(body: &[u8]) -> Result<RequestMetadata, crate::e
 /// Returns `Ok(Some(rewritten_bytes))` if the payload was modified, or `Ok(None)` if the request
 /// is non-streaming or already has `stream_options.include_usage == true`.
 #[cfg(feature = "sse")]
-pub fn inject_openai_include_usage(body: &[u8]) -> Result<Option<Vec<u8>>, crate::error::QuotaError> {
+pub fn inject_openai_include_usage(
+    body: &[u8],
+) -> Result<Option<Vec<u8>>, crate::error::QuotaError> {
     let mut val: serde_json::Value = serde_json::from_slice(body)
         .map_err(|e| crate::error::QuotaError::InvalidRequestBody(e.to_string()))?;
     let Some(obj) = val.as_object_mut() else {

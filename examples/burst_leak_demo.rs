@@ -135,7 +135,12 @@ async fn run_naive_post_hoc(pricing: ModelPricing) -> BurstStats {
             let disconnects_early = idx < DISCONNECT_COUNT;
             let streamed_out = if disconnects_early { 2_000 } else { 14_000 };
 
-            tokio::time::sleep(Duration::from_millis(if disconnects_early { 10 } else { 40 })).await;
+            tokio::time::sleep(Duration::from_millis(if disconnects_early {
+                10
+            } else {
+                40
+            }))
+            .await;
 
             let actual_cost = pricing
                 .input_cost(input_tokens)
@@ -241,7 +246,10 @@ async fn run_monolithic_pre_reserve(pricing: ModelPricing) -> BurstStats {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(15)).await;
-            let actual = pricing.input_cost(20).saturating_add(pricing.output_cost(40)).as_u64();
+            let actual = pricing
+                .input_cost(20)
+                .saturating_add(pricing.output_cost(40))
+                .as_u64();
             rem_short.fetch_add(
                 monolithic_reserve.as_u64().saturating_sub(actual),
                 Ordering::SeqCst,
@@ -288,10 +296,8 @@ async fn run_tower_token_quota(pricing: ModelPricing) -> (BurstStats, Duration) 
         .service(tower::service_fn(|_req: Request<Full<Bytes>>| async move {
             let body = make_sse_stream(500, 14_000, 250, Duration::from_millis(1));
             let mut resp = Response::new(body);
-            resp.headers_mut().insert(
-                CONTENT_TYPE,
-                HeaderValue::from_static("text/event-stream"),
-            );
+            resp.headers_mut()
+                .insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream"));
             Ok::<_, Infallible>(resp)
         }));
 
@@ -469,5 +475,8 @@ async fn main() {
         ttq.admitted,
         ttq.rejected_429,
     );
-    println!("\nCompleted tower-token-quota 50-stream burst in {:.2?}.", elapsed);
+    println!(
+        "\nCompleted tower-token-quota 50-stream burst in {:.2?}.",
+        elapsed
+    );
 }
