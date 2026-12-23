@@ -34,4 +34,14 @@ pub use policy::{BudgetLedgerSpec, BudgetPeriod, QuotaPolicy, RateLimitSpec, Sco
 #[cfg(feature = "memory")]
 pub use store::memory::{Clock, MemoryStore, MockClock, SystemClock};
 pub use store::{Grant, LeaseId, QuotaStore, Rejection, ScopedPolicy};
+pub use tower::key::{
+    ExtractionError, FnPolicyResolver, FnScopeExtractor, HeaderPartsEstimator,
+    HeaderScopeExtractor, ModelMapPricingResolver, ParserFactory, PartsEstimator, PolicyResolver,
+    PreFlightEstimate, PricingResolver, ProviderFormat, ScopeExtractor, StaticPolicyResolver,
+    StaticPricingResolver, StaticScopeExtractor,
+};
+pub use tower::response::{QuotaBody, ResponseHeaderMode};
+#[cfg(feature = "json")]
+pub use tower::{JsonQuotaLayer, JsonQuotaService, DEFAULT_MAX_REQUEST_BYTES};
+pub use tower::{FailureMode, TokenQuotaLayer, TokenQuotaService};
 pub use units::{ModelPricing, QuotaUnits, TokenUsage};
