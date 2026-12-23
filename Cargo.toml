@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "Cancellation-safe, two-phase streaming LLM token and micro-dollar quota middleware for Tower, Axum, Hyper, and Tonic."
 keywords = ["tower", "axum", "rate-limit", "llm", "quota"]
 categories = ["network-programming", "web-programming", "asynchronous"]
-exclude = ["docs/"]
+exclude = ["docs/", ".githooks/"]
 
 [features]
 default = ["memory", "sse", "json"]

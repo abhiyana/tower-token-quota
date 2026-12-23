@@ -1,0 +1,52 @@
+#!/bin/sh
+# Validates commit messages against Conventional Commits with optional scopes.
+# Enable locally via: git config core.hooksPath .githooks
+
+set -eu
+
+msg_file="$1"
+
+# Extract first non-comment, non-empty line as the commit header.
+header=$(awk '!/^#/ && NF { print; exit }' "$msg_file")
+
+if [ -z "$header" ]; then
+    echo "error: commit message is empty." >&2
+    exit 1
+fi
+
+# Allow standard Git-generated merge/revert/fixup/squash commits.
+case "$header" in
+    Merge\ *|Revert\ \"*\"|fixup!\ *|squash!\ *)
+        exit 0
+        ;;
+esac
+
+# Enforce max header length of 72 characters.
+header_len=$(printf '%s' "$header" | wc -c | tr -d ' ')
+if [ "$header_len" -gt 72 ]; then
+    echo "error: commit header is $header_len chars (max 72)." >&2
+    echo "  got: $header" >&2
+    exit 1
+fi
+
+# Validate: <type>(<optional-scope>)<!optional>: <lowercase imperative subject without trailing period>
+regex='^(feat|fix|perf|refactor|test|bench|docs|build|ci|chore|style|revert)(\([a-z0-9][a-z0-9_-]*\))?!?: [a-z0-9].*[^.]$'
+
+if ! printf '%s\n' "$header" | grep -Eq "$regex"; then
+    cat >&2 <<EOF
+error: invalid commit message header:
+  $header
+
+Expected Conventional Commits format:
+  <type>(<optional-scope>): <lowercase imperative summary without trailing period>
+
+Allowed types:
+  feat, fix, perf, refactor, test, bench, docs, build, ci, chore, style, revert
+
+Examples:
+  feat(memory): add deadlock-free multi-scope reservation
+  fix(lease): refund unused tranche on mid-stream disconnect
+  chore: scaffold crate layout and blueprints
+EOF
+    exit 1
+fi
