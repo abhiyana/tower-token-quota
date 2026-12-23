@@ -14,3 +14,14 @@ pub mod policy;
 pub mod store;
 pub mod tower;
 pub mod units;
+
+pub use error::QuotaError;
+pub use lease::LeaseGuard;
+#[cfg(feature = "metrics")]
+pub use observer::MetricsObserver;
+pub use observer::{NoopObserver, QuotaObserver, SettleEvent, TerminationReason};
+pub use policy::{BudgetLedgerSpec, BudgetPeriod, QuotaPolicy, RateLimitSpec, ScopeKey};
+#[cfg(feature = "memory")]
+pub use store::memory::{Clock, MemoryStore, MockClock, SystemClock};
+pub use store::{Grant, LeaseId, QuotaStore, Rejection, ScopedPolicy};
+pub use units::{ModelPricing, QuotaUnits, TokenUsage};
