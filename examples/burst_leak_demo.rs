@@ -168,6 +168,19 @@ async fn run_naive_post_hoc(pricing: ModelPricing) -> BurstStats {
     }
 }
 
+fn try_deduct(atomic: &AtomicU64, amount: u64) -> bool {
+    let mut cur = atomic.load(Ordering::SeqCst);
+    loop {
+        let Some(next) = cur.checked_sub(amount) else {
+            return false;
+        };
+        match atomic.compare_exchange_weak(cur, next, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(observed) => cur = observed,
+        }
+    }
+}
+
 /// 2. Monolithic 32k/64k Pre-Reservation (no progressive tranches, no Drop guard on client abort).
 async fn run_monolithic_pre_reserve(pricing: ModelPricing) -> BurstStats {
     let budget = QuotaUnits::from_usd_cents(BUDGET_USD_CENTS);
@@ -194,11 +207,7 @@ async fn run_monolithic_pre_reserve(pricing: ModelPricing) -> BurstStats {
         let barrier = barrier.clone();
         handles.push(tokio::spawn(async move {
             barrier.wait().await;
-            let reserved = remaining
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |cur| {
-                    cur.checked_sub(monolithic_reserve.as_u64())
-                })
-                .is_ok();
+            let reserved = try_deduct(&remaining, monolithic_reserve.as_u64());
             if !reserved {
                 rejected.fetch_add(1, Ordering::Relaxed);
                 return;
@@ -236,11 +245,7 @@ async fn run_monolithic_pre_reserve(pricing: ModelPricing) -> BurstStats {
         let barrier_short = barrier_short.clone();
         short_handles.push(tokio::spawn(async move {
             barrier_short.wait().await;
-            let ok = rem_short
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |cur| {
-                    cur.checked_sub(monolithic_reserve.as_u64())
-                })
-                .is_ok();
+            let ok = try_deduct(&rem_short, monolithic_reserve.as_u64());
             if !ok {
                 short_rejected.fetch_add(1, Ordering::Relaxed);
                 return;
