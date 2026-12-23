@@ -460,9 +460,9 @@ where
                             ) {
                                 CutoffDecision::ContinueWithOverdraft => {}
                                 CutoffDecision::EmitFrame(bytes) => {
-                                    // Forward the final boundary frame now and emit the SSE error
-                                    // frame on the very next poll before closing cleanly.
-                                    *this.pending_cutoff_frame = Some(bytes);
+                                    // Drop the unpaid over-budget frame immediately and emit the
+                                    // SSE cutoff error frame right now before closing cleanly.
+                                    return Poll::Ready(Some(Ok(Frame::data(bytes))));
                                 }
                                 CutoffDecision::Abort(err) => {
                                     return Poll::Ready(Some(Err(err)));
@@ -542,6 +542,9 @@ fn settle_cutoff(
 ) {
     if let Some(guard) = lease.take() {
         let (cost, usage) = current_live_cost(parser, pricing, pre_flight_input_tokens);
-        guard.settle_exact(cost, usage, TerminationReason::QuotaCutOff);
+        // Since the unpaid boundary frame was withheld on hard cutoff, never charge past
+        // the lease's reserved ceiling (preserves strict `total_spent <= budget` invariant).
+        let capped_cost = cost.min(guard.total_reserved());
+        guard.settle_exact(capped_cost, usage, TerminationReason::QuotaCutOff);
     }
 }
