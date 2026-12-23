@@ -8,18 +8,28 @@ pub mod body;
 pub mod error;
 pub mod lease;
 pub mod observer;
-#[cfg(feature = "sse")]
 pub mod parser;
 pub mod policy;
 pub mod store;
 pub mod tower;
 pub mod units;
 
+pub use body::{MeteredBody, MeteredBodyConfig, MeteredBodyError, MidStreamAction};
 pub use error::QuotaError;
 pub use lease::LeaseGuard;
 #[cfg(feature = "metrics")]
 pub use observer::MetricsObserver;
 pub use observer::{NoopObserver, QuotaObserver, SettleEvent, TerminationReason};
+#[cfg(feature = "sse")]
+pub use parser::anthropic::AnthropicParser;
+#[cfg(feature = "tiktoken")]
+pub use parser::estimator::TiktokenEstimator;
+pub use parser::estimator::{ByteRatioEstimator, TokenEstimator};
+#[cfg(feature = "sse")]
+pub use parser::gemini::GeminiParser;
+#[cfg(feature = "sse")]
+pub use parser::openai::OpenAiParser;
+pub use parser::{ByteRatioParser, UsageParser};
 pub use policy::{BudgetLedgerSpec, BudgetPeriod, QuotaPolicy, RateLimitSpec, ScopeKey};
 #[cfg(feature = "memory")]
 pub use store::memory::{Clock, MemoryStore, MockClock, SystemClock};
