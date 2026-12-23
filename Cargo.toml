@@ -45,3 +45,7 @@ futures-util = "0.3"
 proptest = "1.5"
 tokio = { version = "1.40", features = ["full", "test-util"] }
 tower = { version = "0.5", features = ["util", "buffer", "limit"] }
+
+[[bench]]
+name = "throughput_and_leak"
+harness = false
